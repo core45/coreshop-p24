@@ -12,6 +12,48 @@ use Illuminate\Routing\Controller;
 
 class P24Controller extends Controller
 {
+    /**
+     * Verify the notification's `sign` against the shop's CRC key.
+     *
+     * The route demanded `sign` and then never looked at it, so the endpoint — which
+     * carries no middleware, correctly, because it is a server-to-server webhook — was
+     * open to anyone who knew an order UUID. That let an attacker overwrite an order's
+     * `payment_gateway_*` bookkeeping and force an outbound Przelewy24 call per request.
+     * `paid` itself stayed behind `confirmTransaction()`, but the write was step one of
+     * a chain that ended in arbitrary orders being marked paid.
+     *
+     * Przelewy24 signs the notification as sha384 over a JSON object holding exactly the
+     * keys below, in this order, with the CRC key last. Key order is part of the
+     * contract because the hash is over the serialised JSON, not over the values.
+     *
+     * Fails closed when no CRC key is configured — the route registers whether or not
+     * P24 is set up, so an unconfigured shop must reject rather than accept.
+     */
+    private function signatureIsValid(Request $request): bool
+    {
+        $crc = (string) config('p24.crc', '');
+        $presented = (string) $request->input('sign', '');
+
+        if ($crc === '' || $presented === '') {
+            return false;
+        }
+
+        $expected = hash('sha384', (string) json_encode([
+            'merchantId' => (int) $request->input('merchantId'),
+            'posId' => (int) $request->input('posId'),
+            'sessionId' => (string) $request->input('sessionId'),
+            'amount' => (int) $request->input('amount'),
+            'originAmount' => (int) $request->input('originAmount'),
+            'currency' => (string) $request->input('currency'),
+            'orderId' => (int) $request->input('orderId'),
+            'methodId' => (int) $request->input('methodId'),
+            'statement' => (string) $request->input('statement'),
+            'crc' => $crc,
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+
+        return hash_equals($expected, $presented);
+    }
+
     public function status(Request $request)
     {
         $request->validate([
@@ -26,6 +68,10 @@ class P24Controller extends Controller
             'statement' => 'required|string',
             'sign' => 'required|string',
         ]);
+
+        if (!$this->signatureIsValid($request)) {
+            return response('', 401);
+        }
 
         $order = Order::whereUuid($request->sessionId)->firstOrFail();
 
@@ -65,6 +111,9 @@ class P24Controller extends Controller
             ]);
         }
 
-        return response(200);
+        // `response(200)` put the digits "200" in the body and left the status at the
+        // default 200. Harmless to P24, which only reads the status, but it was not
+        // saying what it looked like it said.
+        return response('', 200);
     }
 }
