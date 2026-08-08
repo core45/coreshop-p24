@@ -9,6 +9,7 @@ use Core45\P24\Services\P24Client;
 use Core45\Payments\Actions\MarkOrderAsPaid;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Log;
 
 class P24Controller extends Controller
 {
@@ -70,6 +71,15 @@ class P24Controller extends Controller
         ]);
 
         if (!$this->signatureIsValid($request)) {
+            // Logged distinctively because this is the one check that can fail for a
+            // benign reason: if Przelewy24's field set or value types differ from what
+            // signatureIsValid() reconstructs, every real notification is rejected and
+            // P24 payments stop confirming. That failure has to be greppable in minutes.
+            // See the P24 line in docs/plans/payment-packages/IMPLEMENTATION-STATUS.md.
+            Log::warning('P24 status: signature verification failed', [
+                'session_id' => $request->input('sessionId'),
+            ]);
+
             return response('', 401);
         }
 
