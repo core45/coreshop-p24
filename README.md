@@ -34,7 +34,87 @@ host's previous default of active `false` but still shown on frontend.
 
 Required for the gateway to function: `P24_CRC`, `P24_KEY`, `P24_MERCHANT_ID`,
 `P24_POS_ID`, `P24_URL_RETURN`, `P24_URL_STATUS`. `P24_PRODUCTION` selects between the
-sandbox and live P24 API.
+sandbox and live P24 API. `P24_COUNTRY` (default `PL`) and `P24_CURRENCY` (default
+`PLN`) are also sourced from config and sent on every transaction.
+
+`P24_URL_RETURN` and `P24_URL_STATUS` are **paths, not full URLs** — `P24Client`
+concatenates them onto `url('')` (`https://your-domain`), so a value like
+`/checkout/return` becomes `https://your-domain/checkout/return`. Setting either to an
+already-absolute URL produces a broken double-URL.
+
+## Installation
+
+```bash
+composer require core45/coreshop-p24
+php artisan vendor:publish --tag=p24-config   # only to override defaults
+php artisan shield:generate                   # syncs panel permissions
+php artisan filament:optimize-clear           # if this environment caches panel components
+```
+
+`shield:generate` has nothing P24-specific to generate yet — the package ships no
+P24-specific Filament resource (`P24Plugin::register()`/`boot()` are both empty; see its
+docblock). Run it anyway to keep panel permissions in sync generally.
+
+```dotenv
+P24_ENABLED=false
+P24_PRODUCTION=false
+P24_CRC=
+P24_KEY=
+P24_MERCHANT_ID=
+P24_POS_ID=
+P24_COUNTRY=PL
+P24_CURRENCY=PLN
+P24_ALLOW_MULTI_CURRENCY=false
+P24_URL_RETURN=
+P24_URL_STATUS=/api/p24/status
+```
+
+`P24_URL_STATUS` can be filled in as shown — the route is fixed and registered
+unconditionally. `P24_URL_RETURN` is checkout-flow-specific and isn't defined by this
+package; confirm the correct path before deploying.
+
+`P24_ENABLED` is read twice with two different defaults (`config/p24.php:18-19`):
+`env('P24_ENABLED', false)` for `active`, `env('P24_ENABLED', true)` for
+`show_on_frontend`. Leaving the var **unset** therefore resolves to `active=false`,
+`show_on_frontend=true`; setting it explicitly — to `false`, as in the template above,
+or to `true` — resolves both keys to that same value instead.
+
+### Verifying the install
+
+- `php artisan route:list --path=p24` shows `p24.status` (`POST /api/p24/status`).
+- P24 appears in the Filament payment-methods overview page (shipped by
+  `core45/coreshop-payments-core`), which lists every method returned by
+  `PaymentMethodRegistry::all()`.
+- With `P24_CRC` unset, a callback to `p24.status` fails closed with `401`
+  (`P24Controller::signatureIsValid()`, covered by
+  `test_callbacks_are_rejected_when_no_crc_key_is_configured`).
+- With `P24_CRC`, `P24_KEY`, `P24_MERCHANT_ID` or `P24_POS_ID` missing, the first
+  payment attempt throws `Missing P24 configuration.` from `P24Client::__construct()`.
+
+## Merchant panel setup
+
+Unlike gateways with a panel-configured webhook, P24 does not need `P24_URL_STATUS`
+registered anywhere in the panel — `P24Client::registerTransaction()` sends it as
+`urlStatus` on every `transaction/register` call.
+
+| Panel label (from `config/p24.php` comments) | `.env` variable |
+|---|---|
+| Klucz do CRC | `P24_CRC` |
+| Klucz do raportów | `P24_KEY` |
+| Account name | `P24_MERCHANT_ID` |
+| POS ID (usually the same as merchantId) | `P24_POS_ID` |
+
+`P24_PRODUCTION` picks the API host used by `P24Client`:
+
+| | Sandbox (default) | Production |
+|---|---|---|
+| API | `https://sandbox.przelewy24.pl/api/v1` | `https://secure.przelewy24.pl/api/v1` |
+| Transaction panel | `https://sandbox.przelewy24.pl/trnRequest/` | `https://secure.przelewy24.pl/trnRequest/` |
+
+**Confirm in the current panel:** whether sandbox and production credentials are
+separate, and the exact navigation path to the CRC/report keys and
+account/POS IDs. Only the field *labels* are verified here (from the config comments),
+not the panel's current menu structure.
 
 ## License
 
