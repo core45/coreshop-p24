@@ -92,6 +92,18 @@ class P24Client
         return $this;
     }
 
+    /**
+     * Override the configured browser return URL for this transaction, e.g. to append an
+     * OrderReturnReference so the customer's browser can be routed back to the right order
+     * even if their session was lost.
+     */
+    public function setUrlReturn(string $urlReturn): self
+    {
+        $this->urlReturn = $urlReturn;
+
+        return $this;
+    }
+
     public function getP24TransactionPanelUrl(string $token)
     {
         return $this->p24_transaction_panel_url.$token;

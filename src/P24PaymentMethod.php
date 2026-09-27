@@ -10,6 +10,7 @@ use Core45\P24\Services\P24Client;
 use Core45\Payments\AbstractPaymentMethod;
 use Core45\Payments\Contracts\ProcessablePaymentMethodInterface;
 use Core45\Payments\Enums\PaymentMethodId;
+use Core45\Payments\Support\OrderReturnReference;
 use Illuminate\Http\RedirectResponse;
 
 /**
@@ -70,7 +71,14 @@ final class P24PaymentMethod extends AbstractPaymentMethod implements Processabl
                 ->setSessionId($order->uuid)
                 ->setClientEmail($order->contact_email)
                 ->setClientName($order->first_name.' '.$order->family_name)
-                ->setDescription('Order no. '.$order->uuid);
+                ->setDescription('Order no. '.$order->uuid)
+                // Carries the order reference through the customer's browser return so a
+                // lost session (bank app, BLIK on another device, expired cookie) still
+                // lands on the checkout success page instead of the homepage.
+                ->setUrlReturn(OrderReturnReference::appendTo(
+                    url('').(string) config('p24.url_return'),
+                    $order,
+                ));
 
             // P24 generates its own session ID - we must use it for webhook verification
             $order->session_id = $payment->getSessionId();

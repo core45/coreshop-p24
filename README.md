@@ -71,7 +71,13 @@ P24_URL_STATUS=/api/p24/status
 
 `P24_URL_STATUS` can be filled in as shown — the route is fixed and registered
 unconditionally. `P24_URL_RETURN` is checkout-flow-specific and isn't defined by this
-package; confirm the correct path before deploying.
+package; confirm the correct path before deploying. It **must** point at the checkout
+success page (`front.checkout.payment.success`, typically `/payment/success`) —
+`P24PaymentMethod::processPayment()` appends an `OrderReturnReference` (order uuid +
+signature) to it via `P24Client::setUrlReturn()`, and the checkout success controller
+uses that reference to find the order when the customer's session was lost (bank app,
+BLIK on another device, expired cookie). Pointing `P24_URL_RETURN` anywhere else drops
+the reference on the floor and reproduces that bug.
 
 `P24_ENABLED` is read twice with two different defaults (`config/p24.php:18-19`):
 `env('P24_ENABLED', false)` for `active`, `env('P24_ENABLED', true)` for
