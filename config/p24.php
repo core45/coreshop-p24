@@ -25,7 +25,9 @@ return [
     'country' => env('P24_COUNTRY', 'PL'),
     'currency' => env('P24_CURRENCY', 'PLN'),
     'allow_multi_currency' => env('P24_ALLOW_MULTI_CURRENCY', false),
-    'url_return' => env('P24_URL_RETURN', null),
+    // The checkout success page (route front.checkout.payment.success). It reads the order
+    // reference P24PaymentMethod appends, so it is also the fallback for an unset or empty value.
+    'url_return' => env('P24_URL_RETURN') ?: '/payment/success',
     'url_status' => env('P24_URL_STATUS', null),
     'production' => env('P24_PRODUCTION', false),
 

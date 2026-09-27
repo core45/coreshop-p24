@@ -70,9 +70,9 @@ P24_URL_STATUS=/api/p24/status
 ```
 
 `P24_URL_STATUS` can be filled in as shown — the route is fixed and registered
-unconditionally. `P24_URL_RETURN` is checkout-flow-specific and isn't defined by this
-package; confirm the correct path before deploying. It **must** point at the checkout
-success page (`front.checkout.payment.success`, typically `/payment/success`) —
+unconditionally. `P24_URL_RETURN` may stay unset or empty: `p24.url_return` then defaults
+to `/payment/success`. An explicit value **must** point at the checkout success page too
+(`front.checkout.payment.success`) —
 `P24PaymentMethod::processPayment()` appends an `OrderReturnReference` (order uuid +
 signature) to it via `P24Client::setUrlReturn()`, and the checkout success controller
 uses that reference to find the order when the customer's session was lost (bank app,
