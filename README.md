@@ -5,12 +5,30 @@ Przelewy24 (P24) payment gateway for Coreshop, payment method ID 1.
 Redirects the customer to P24's hosted transaction panel and confirms payment via
 P24's status webhook, which posts back to `POST /api/p24/status`.
 
+The package is payment method ID 1 in `core45/coreshop-payments-core`. It has no refund
+support (it does not implement the refundable interface), no failure webhook and no Filament
+resource.
+
 ## Currency
 
 P24 only supports PLN by default. Set `P24_ALLOW_MULTI_CURRENCY=true` to accept all
 currencies the shop supports.
 
 ## Webhook
+
+`POST /api/p24/status` (route name `p24.status`). Responses: a validation error response (`422` for JSON requests) for a payload that fails validation, `401` (empty body) for a missing or wrong `sign` or when `P24_CRC` is unset, `404`
+when no order has `uuid` equal to `sessionId`, and `200` with an empty body otherwise (also when
+P24 does not confirm the transaction).
+
+The `sign` is `sha384` over the JSON of `merchantId`, `posId`, `sessionId`, `amount`,
+`originAmount`, `currency`, `orderId`, `methodId`, `statement` and the CRC key, in that order, with
+`JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE`. A failed check is logged as
+`P24 status: signature verification failed`. This format is not yet verified against a live P24
+notification: if every real notification is rejected, look for that log line first.
+
+P24 sends no failure notification. A customer who abandons the payment never produces a callback,
+so the order stays unpaid; releasing it is up to the host (for example its stock-reservation
+timeout).
 
 `P24Controller::status()` validates the callback payload, records the gateway's
 order/method/statement bookkeeping on the order (even on a rejected result), then
@@ -98,6 +116,8 @@ or to `true` — resolves both keys to that same value instead.
   payment attempt throws `Missing P24 configuration.` from `P24Client::__construct()`.
 
 ## Merchant panel setup
+
+Host duty: the host must supply `App\Models\Order` and `core45/coreshop-payments-core`.
 
 Unlike gateways with a panel-configured webhook, P24 does not need `P24_URL_STATUS`
 registered anywhere in the panel — `P24Client::registerTransaction()` sends it as

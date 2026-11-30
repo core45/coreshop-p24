@@ -75,7 +75,7 @@ class P24Controller extends Controller
             // benign reason: if Przelewy24's field set or value types differ from what
             // signatureIsValid() reconstructs, every real notification is rejected and
             // P24 payments stop confirming. That failure has to be greppable in minutes.
-            // See the P24 line in docs/plans/payment-packages/IMPLEMENTATION-STATUS.md.
+            // Not yet verified against a live P24 sandbox notification.
             Log::warning('P24 status: signature verification failed', [
                 'session_id' => $request->input('sessionId'),
             ]);
