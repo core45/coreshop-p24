@@ -16,7 +16,7 @@ currencies the shop supports.
 
 ## Webhook
 
-`POST /api/p24/status` (route name `p24.status`). Responses: a validation error response (`422` for JSON requests) for a payload that fails validation, `401` (empty body) for a missing or wrong `sign` or when `P24_CRC` is unset, `404`
+`POST /api/p24/status` (route name `p24.status`). Responses: a validation error response (`422` for JSON requests) for a payload that fails validation, `401` (empty body) for a wrong `sign` (a missing `sign` fails validation first) or when `P24_CRC` is unset, `404`
 when no order has `uuid` equal to `sessionId`, and `200` with an empty body otherwise (also when
 P24 does not confirm the transaction).
 
